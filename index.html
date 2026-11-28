@@ -1214,16 +1214,22 @@ const AU={ctx:null,on:false,nb:null,layers:{},next:0,step:0,evT:0,th:null,cyc:0,
     en alternance ; 1 pour une musique jouée une fois), qui lisent le fichier chargé sans le décoder d'un bloc (un morceau de 3 minutes
     décodé pèserait près de 70 Mo). Elles sont créées et débloquées dans init(), donc pendant un toucher : les navigateurs de téléphone
     refusent sinon de les lancer plus tard. Ambiances et bruitages : petits fichiers décodés une fois. */
- SN:window.MAESTRO_SONS||null,fok:false,fel:[],fg:[],fi:0,fkey:null,fwant:null,okey:null,fmuet:false,la:null,bad:{},buf:{},bufw:{},bl:{},blw:{},al:null,
+ SN:window.MAESTRO_SONS||null,fok:false,fel:[],fg:[],fi:0,fkey:null,fwant:null,okey:null,fmuet:false,fmort:false,fz:0,la:null,bad:{},buf:{},bufw:{},bl:{},blw:{},al:null,
  fInit(){const S=this.SN,c=this.ctx;if(!S||location.protocol==='file:'||!window.Audio||!window.fetch||!c.createMediaElementSource)return;
   try{this.fbus=c.createGain();this.fbus.gain.value=S.gains.musique;this.fbus.connect(this.bg);this.obus=c.createGain();this.obus.gain.value=S.gains.musique;this.obus.connect(this.mus);
    for(let i=0;i<3;i++){const el=new Audio();el.preload='auto';el._n=0;el.src=SILENCE;const g=c.createGain();g.gain.value=0;c.createMediaElementSource(el).connect(g);g.connect(i<2?this.fbus:this.obus);
     const p=el.play();p&&p.catch&&p.catch(()=>{});this.fel.push(el);this.fg.push(g)}
    const n=32;this.XI=new Float32Array(n+1);this.XO=new Float32Array(n+1);for(let i=0;i<=n;i++){this.XI[i]=Math.sin(Math.PI/2*i/n);this.XO[i]=Math.cos(Math.PI/2*i/n)}
-   this.fok=true}catch(e){this.fok=false;return}
+   this.fan=c.createAnalyser();this.fan.fftSize=1024;this.fbus.connect(this.fan);this.fok=true}catch(e){this.fok=false;return}
   Object.keys(S.effets).forEach(k=>this.charge('e',k))},
  /* adresse d'une musique enregistrée, ou null si elle manque ou vient d'échouer (nouvel essai après une minute) */
- son(k){const S=this.SN;return this.fok&&S.musiques[k]&&!(this.bad[k]>Date.now())?S.dossier+S.musiques[k].f:null},
+ son(k){const S=this.SN;return this.fok&&!this.fmort&&S.musiques[k]&&!(this.bad[k]>Date.now())?S.dossier+S.musiques[k].f:null},
+ /* garde-fou : si la lecture avance mais que rien ne sort de la balise pendant 6 s (cas qu'aucun essai n'a montré, mais qu'on ne saurait pas
+    voir sur un téléphone), on renonce aux musiques enregistrées pour la séance et la musique générée reprend */
+ fveille(){if(!this.fkey||!this.fan)return;const el=this.fel[this.fi];if(el.paused||!(el.currentTime>3)){this.fz=0;return}
+  let m=0;if(this.fan.getFloatTimeDomainData){const d=this.fd||(this.fd=new Float32Array(this.fan.fftSize));this.fan.getFloatTimeDomainData(d);for(let i=0;i<d.length;i+=2){const v=Math.abs(d[i]);if(v>m)m=v}}
+  else{const d=this.fd||(this.fd=new Uint8Array(this.fan.fftSize));this.fan.getByteTimeDomainData(d);for(let i=0;i<d.length;i+=2){const v=Math.abs(d[i]-128)/128;if(v>m)m=v}if(m<.009)m=0;else m=1}
+  if(m>2e-4){this.fz=0;return}if(++this.fz<60)return;this.fz=0;this.fmort=true;this.fover(1);this.fstop(.1);this.gen(true)},
  /* fichier de musique chargé une fois, rendu sous forme d'adresse locale (blob:) que la balise audio sait lire */
  blob(k){if(this.bl[k])return Promise.resolve(this.bl[k]);if(this.blw[k])return this.blw[k];const u=this.son(k);if(!u)return Promise.reject(0);
   return this.blw[k]=fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{delete this.blw[k];return this.bl[k]=URL.createObjectURL(new Blob([b],{type:'audio/mp4'}))},e=>{delete this.blw[k];this.bad[k]=Date.now()+6e4;throw e})},
@@ -1388,7 +1394,7 @@ const AU={ctx:null,on:false,nb:null,layers:{},next:0,step:0,evT:0,th:null,cyc:0,
   if(this.fok&&this.SN.ambiances[a]){if(this.buf['a'+a])this.ambFich(a);else this.charge('a',a)}},
  loop(){if(!this.ctx)return;const c=this.ctx,ahead=.5;const tick=()=>{if(c.state==='running'){if(this.th){if(this.next<c.currentTime)this.next=c.currentTime+.05;
    while(this.next<c.currentTime+ahead){this.tick(this.next);this.next+=60/this.th.bpm/2}}
-   if(this.thName)this.ambEv()}
+   if(this.thName)this.ambEv();this.fveille()}
   this.timer=setTimeout(tick,100)};tick()},
  ambEv(){const c=this.ctx,t=c.currentTime;if(this.al&&this.al.a===this.curA){this.ambTour(t);return}/* ambiance enregistrée : elle remplace les événements générés */
   if(t<this.evT)return;const a=this.curA,r=Math.random;let gap=1+r()*2;
