@@ -5,7 +5,8 @@ const DR=(function(){
 function typeSort(x,y,s,ch,mat='metal'){
  const f={metal:['#9aa3aa','#c3cad0','#6f777d'],clay:['#b8673e','#d98b5f','#8d4a2a'],wood:['#a0743f','#c49a5d','#7a5530']}[mat];
  const k=v=>v*s;
- return G(P(`M${x} ${y} l${k(22)} -${k(10)} l${k(22)} ${k(10)} l-${k(22)} ${k(10)}z`,f[1])+P(`M${x} ${y} v${k(30)} l${k(22)} ${k(10)} v-${k(30)}z`,f[0])+P(`M${x+k(44)} ${y} v${k(30)} l-${k(22)} ${k(10)} v-${k(30)}z`,f[2])+`<text x="${x+k(22)}" y="${y+k(4)}" font-size="${k(11)}" text-anchor="middle" fill="#3a2a20" font-family="Fraunces,serif" font-weight="700" transform="skewX(-20) translate(${k(3)} 0)">${ch}</text>`);
+ return G(P(`M${x} ${y} l${k(22)} -${k(10)} l${k(22)} ${k(10)} l-${k(22)} ${k(10)}z`,f[1])+P(`M${x} ${y} v${k(30)} l${k(22)} ${k(10)} v-${k(30)}z`,f[0])+P(`M${x+k(44)} ${y} v${k(30)} l-${k(22)} ${k(10)} v-${k(30)}z`,f[2])+(ch?`<text x="0" y="${k(6.2)}" font-size="${k(18)}" text-anchor="middle" fill="#3a2a20" font-family="Fraunces,serif" font-weight="700" transform="translate(${x+k(22)} ${y}) scale(1 .5)">${ch}</text>`:''));
+ /* 28 novembre 2026 : la lettre est centrée sur la face du dessus et aplatie comme elle (l'ancien skewX, appliqué depuis l'origine du dessin, la décalait hors du bloc). */
 }
 function press(x,y,s=1){
  const k=v=>v*s;let g='';
